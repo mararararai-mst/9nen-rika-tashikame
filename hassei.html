@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta property="og:title" content="確かめ｜生殖と発生（1問ずつ）">
+<title>確かめ｜生殖と発生</title>
+<style>
+  :root{
+    --bg:#fdf6ef; --card:#ffffff; --ink:#3d3a38; --sub:#8a827c;
+    --accent:#f7b7c4; --accent2:#a9d4c8; --line:#ece3da;
+    --ok:#7cc0a6; --ng:#eaa1a1; --btn:#fff3e9; --btnb:#f0d9c6;
+  }
+  /* フォント使い分け：読む中身＝UD教科書体／UI・見出し＝Zen Maru */
+  :root{
+    --font-body:"UD Digi Kyokasho NK-R","UD Digi Kyokasho N-R","BIZ UDPGothic","Hiragino Sans",sans-serif;
+    --font-head:"Zen Maru Gothic","Rounded Mplus 1c","Hiragino Maru Gothic ProN",sans-serif;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; height:100%;}
+  body{
+    font-family:var(--font-body);
+    background:var(--bg); color:var(--ink);
+    display:flex; align-items:center; justify-content:center; padding:16px;
+  }
+  /* UI・見出しはZen Maru */
+  .tag,.count,.next,.retry,.result h2,.judge .msg,.result .back{font-family:var(--font-head);}
+  /* 問い・選択肢は読みやすいUD教科書体（body継承） */
+  .q,.choice{font-family:var(--font-body);}
+  .wrap{width:100%; max-width:560px;}
+  /* 進み具合（控えめ） */
+  .top{display:flex; align-items:center; gap:10px; margin-bottom:14px;}
+  .dots{display:flex; gap:6px; flex:1; flex-wrap:wrap;}
+  .dot{width:12px; height:12px; border-radius:50%; background:var(--line);}
+  .dot.done{background:var(--accent2);}
+  .dot.now{background:var(--accent); transform:scale(1.25);}
+  .count{font-size:15px; color:var(--sub); white-space:nowrap;}
+  /* カード */
+  .card{
+    background:var(--card); border-radius:26px; padding:30px 24px 26px;
+    box-shadow:0 10px 30px rgba(180,150,130,.15);
+  }
+  .tag{
+    display:inline-block; font-size:15px; color:var(--sub);
+    background:var(--bg); border-radius:999px; padding:4px 14px; margin-bottom:18px;
+  }
+  .q{font-size:27px; line-height:1.6; font-weight:700; margin:0 0 22px; min-height:1.6em;}
+  .q .sub{display:block; font-size:18px; color:var(--sub); font-weight:400; margin-top:8px;}
+  .choices{display:flex; flex-direction:column; gap:14px;}
+  .choice{
+    font:inherit; font-size:22px; font-weight:700; color:var(--ink);
+    background:var(--btn); border:2.5px solid var(--btnb); border-radius:18px;
+    padding:18px 18px; cursor:pointer; text-align:center; transition:transform .06s;
+  }
+  .choice:active{transform:scale(.98);}
+  .choice.correct{background:#e7f5ee; border-color:var(--ok); color:#2f7a5c;}
+  .choice.wrong{background:#fbeaea; border-color:var(--ng); color:#a94f4f;}
+  .choice[disabled]{cursor:default; opacity:.85;}
+  /* 判定 */
+  .judge{display:none; margin-top:22px; text-align:center;}
+  .judge .mark{font-size:56px; line-height:1;}
+  .judge .msg{font-size:19px; margin-top:8px; color:var(--sub);}
+  /* ごほうびスタンプ（正解でポン） */
+  .stamp{position:fixed; left:50%; top:44%; transform:translate(-50%,-50%) scale(.2); font-size:120px;
+    opacity:0; pointer-events:none; z-index:50;}
+  @keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.2) rotate(-15deg);}
+    40%{opacity:1;transform:translate(-50%,-50%) scale(1.15) rotate(6deg);}
+    70%{transform:translate(-50%,-50%) scale(1) rotate(-3deg);}
+    100%{opacity:0;transform:translate(-50%,-55%) scale(1) rotate(0);}}
+  .stamp.go{animation:pop 1s ease-out;}
+  /* 音トグル */
+  .sound{margin-left:2px; font-size:20px; background:none; border:none; cursor:pointer; opacity:.6;}
+  /* 集めたスタンプ */
+  .stars{font-size:26px; letter-spacing:4px; margin:6px 0; min-height:32px;}
+  .judge .msg b{color:var(--ink);}
+  .next{
+    display:block; width:100%; margin-top:20px; font:inherit; font-size:22px; font-weight:700;
+    color:#fff; background:var(--accent); border:none; border-radius:18px; padding:16px; cursor:pointer;
+  }
+  .next:active{transform:scale(.98);}
+  /* 結果 */
+  .result{display:none; text-align:center;}
+  .result .big{font-size:64px; margin:6px 0;}
+  .result h2{font-size:26px; margin:6px 0 4px;}
+  .result .back{
+    background:var(--bg); border-radius:16px; padding:16px; margin:18px 0; font-size:19px; line-height:1.7;
+  }
+  .result .back b{color:#c56b7f;}
+  .retry{font:inherit; font-size:20px; font-weight:700; color:var(--ink);
+    background:var(--btn); border:2.5px solid var(--btnb); border-radius:16px; padding:14px 24px; cursor:pointer;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top" id="top">
+    <div class="dots" id="dots"></div>
+    <div class="count" id="count"></div>
+    <button class="sound" id="sound" title="おと">🔊</button>
+  </div>
+  <div class="stamp" id="stamp"></div>
+
+  <div class="card" id="card">
+    <span class="tag" id="tag"></span>
+    <p class="q" id="q"></p>
+    <div class="choices" id="choices"></div>
+    <div class="judge" id="judge">
+      <div class="mark" id="mark"></div>
+      <div class="msg" id="msg"></div>
+      <button class="next" id="next">つぎ →</button>
+    </div>
+  </div>
+
+  <div class="card result" id="result">
+    <div class="big">🎉</div>
+    <h2 id="score"></h2>
+    <div class="stars" id="resultStars"></div>
+    <div class="back" id="back"></div>
+    <button class="retry" id="retry">もう一回やる</button>
+  </div>
+</div>
+
+<script>
+// ===== 問題データ（電流のはたらき・1問ずつ・選択式） =====
+const TITLE = "生殖と発生";
+const Q = [
+  {b:"① 無性生殖", q:"受精をせず、雌雄の親を必要としない生殖は？", c:["無性生殖","有性生殖","受粉"], a:0, k:"無性生殖"},
+  {b:"① 無性生殖", q:"イモやさし木で子をふやす無性生殖を？", c:["栄養生殖","分裂","出芽"], a:0, k:"栄養生殖"},
+  {b:"① 無性生殖", q:"無性生殖でできた子の形質は、親と？", c:["同じ","全然ちがう","半分だけ"], a:0, k:"親と同じ形質"},
+  {b:"② 有性生殖", q:"受精によって新しい子をつくる生殖は？", c:["有性生殖","無性生殖","栄養生殖"], a:0, k:"有性生殖"},
+  {b:"② 有性生殖", q:"卵や精子などの生殖細胞をつくる細胞分裂は？", c:["減数分裂","体細胞分裂","受精"], a:0, k:"減数分裂"},
+  {b:"② 有性生殖", q:"減数分裂でできる生殖細胞の染色体の数は、もとの細胞の？", c:["半分","同じ","2倍"], a:0, k:"染色体は半分になる"},
+  {b:"③ 発生", q:"受精卵が細胞分裂をくり返して成体になる過程を？", c:["発生","成長","受精"], a:0, k:"発生"},
+  {b:"④ 花のつくり", q:"花粉から胚珠に向かってのびる管を？", c:["花粉管","道管","師管"], a:0, k:"花粉管"},
+  {b:"④ 花のつくり", q:"花粉管の中を移動する生殖細胞は？", c:["精細胞","卵細胞","胚"], a:0, k:"精細胞"},
+  {b:"④ 花のつくり", q:"めしべの先の、花粉がつく所は？", c:["柱頭","胚珠","やく"], a:0, k:"柱頭"},
+];
+
+let i=0, ok=0, missed={};
+const $=id=>document.getElementById(id);
+const STAMPS=["⭐","🌸","💮","🎈","👍","🌟","🍀"];
+
+// ===== 音（ファイル不要のWebAudio） =====
+let soundOn=true, actx=null;
+function beep(type){
+  if(!soundOn) return;
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    const now=actx.currentTime;
+    const notes = type==="ok" ? [660,880,1175] : [330,247];
+    notes.forEach((f,n)=>{
+      const o=actx.createOscillator(), g=actx.createGain();
+      o.type="sine"; o.frequency.value=f;
+      const t=now+n*0.11;
+      g.gain.setValueAtTime(0.0001,t);
+      g.gain.exponentialRampToValueAtTime(0.25,t+0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+0.18);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t+0.2);
+    });
+  }catch(e){}
+}
+$("sound").onclick=()=>{ soundOn=!soundOn; $("sound").textContent=soundOn?"🔊":"🔇"; };
+
+function popStamp(){
+  const s=$("stamp");
+  s.textContent=STAMPS[Math.floor(ok*7 % STAMPS.length)];
+  s.classList.remove("go"); void s.offsetWidth; s.classList.add("go");
+}
+
+function buildDots(){
+  $("dots").innerHTML="";
+  Q.forEach((_,n)=>{ const d=document.createElement("div"); d.className="dot"; d.id="dot"+n; $("dots").appendChild(d); });
+}
+function render(){
+  const item=Q[i];
+  $("count").textContent=(i+1)+" / "+Q.length;
+  Q.forEach((_,n)=>{ const d=$("dot"+n); d.className="dot"+(n<i?" done":n===i?" now":""); });
+  $("tag").textContent="知る "+item.b;
+  $("q").textContent=item.q;
+  $("judge").style.display="none";
+  const box=$("choices"); box.innerHTML="";
+  item.c.forEach((txt,idx)=>{
+    const btn=document.createElement("button");
+    btn.className="choice"; btn.textContent=txt;
+    btn.onclick=()=>answer(idx,btn);
+    box.appendChild(btn);
+  });
+}
+function answer(idx,btn){
+  const item=Q[i];
+  [...$("choices").children].forEach((b,n)=>{
+    b.disabled=true;
+    if(n===item.a) b.classList.add("correct");
+    if(n===idx && idx!==item.a) b.classList.add("wrong");
+  });
+  const correct = idx===item.a;
+  if(correct){ ok++; beep("ok"); popStamp(); } else { missed[item.b.split(" ")[0]]=true; beep("ng"); }
+  $("mark").textContent = correct ? "○" : "×";
+  $("msg").innerHTML = correct
+    ? "せいかい！　<b>"+item.k+"</b>"
+    : "おしい！　答えは <b>"+item.c[item.a]+"</b>（"+item.k+"）";
+  $("judge").style.display="block";
+}
+$("next").onclick=()=>{
+  i++;
+  if(i<Q.length){ render(); }
+  else showResult();
+};
+function showResult(){
+  $("card").style.display="none";
+  $("top").style.display="none";
+  const r=$("result"); r.style.display="block";
+  $("score").textContent = Q.length+"問中　"+ok+"こ せいかい！";
+  $("resultStars").textContent = "⭐".repeat(ok) || "がんばった！";
+  if(ok>=Q.length) beep("ok");
+  const ms=Object.keys(missed);
+  if(ms.length===0){
+    $("back").innerHTML="ぜんぶ○！ すごい！<br>この調子で 確かめ を くり返そう。";
+  }else{
+    $("back").innerHTML="×だったところは、<b>知る "+ms.join("・")+"</b> の どうがを もう一回みよう。<br>それから、また ここで 確かめよう。";
+  }
+}
+$("retry").onclick=()=>{ i=0; ok=0; missed={}; $("result").style.display="none"; $("card").style.display="block"; $("top").style.display="flex"; render(); };
+
+buildDots(); render();
+</script>
+</body>
+</html>

@@ -177,19 +177,24 @@ function render(){
   $("q").textContent=item.q;
   $("judge").style.display="none";
   const box=$("choices"); box.innerHTML="";
-  item.c.forEach((txt,idx)=>{
+  // 選択肢をシャッフル（正解が先頭固定にならないように）
+  const order=item.c.map((_,n)=>n);
+  for(let j=order.length-1;j>0;j--){ const r=Math.floor(Math.random()*(j+1)); [order[j],order[r]]=[order[r],order[j]]; }
+  item._order=order;
+  order.forEach((orig)=>{
     const btn=document.createElement("button");
-    btn.className="choice"; btn.textContent=txt;
-    btn.onclick=()=>answer(idx,btn);
+    btn.className="choice"; btn.textContent=item.c[orig];
+    btn.onclick=()=>answer(orig,btn);
     box.appendChild(btn);
   });
 }
 function answer(idx,btn){
   const item=Q[i];
-  [...$("choices").children].forEach((b,n)=>{
+  [...$("choices").children].forEach((b,pos)=>{
     b.disabled=true;
-    if(n===item.a) b.classList.add("correct");
-    if(n===idx && idx!==item.a) b.classList.add("wrong");
+    const orig=item._order[pos];
+    if(orig===item.a) b.classList.add("correct");
+    if(orig===idx && idx!==item.a) b.classList.add("wrong");
   });
   const correct = idx===item.a;
   if(correct){ ok++; beep("ok"); popStamp(); } else { missed[item.b.split(" ")[0]]=true; beep("ng"); }
